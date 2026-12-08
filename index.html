@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>正在打开电子圣诞树…</title>
+<script>
+  (function () {
+    var target = new URL('tree.html', location.href);
+    new URLSearchParams(location.search).forEach(function (value, key) {
+      target.searchParams.set(key, value);
+    });
+    location.replace(target.toString());
+  })();
+</script>
+</head>
+<body>正在打开电子圣诞树…</body>
+</html>
