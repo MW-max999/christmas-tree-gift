@@ -43,13 +43,11 @@
     width: 100vw;
     height: 100vh;
     object-fit: contain;
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.92);
-    background: #020612;
+    /* 留白区与夜空融为一体，避免上下出现生硬的黑边 */
+    background: radial-gradient(ellipse at 50% 45%, #061224 0%, #03091a 46%, #010308 100%);
   }
-  /* 竖屏手机（微信里常见）：铺满屏幕，避免上下大片空白 */
-  @media (max-aspect-ratio: 1/1) {
-    canvas#scene { object-fit: cover; }
-  }
+  /* 铺满模式（按需切换）：竖屏时按高度铺满、左右裁切 */
+  canvas#scene.fill { object-fit: cover; }
 
   #hud {
     position: fixed;
@@ -231,6 +229,27 @@
     outline: none;
   }
   .modal-card input:focus { border-color: #ff9ec8; }
+  #customPreview {
+    margin-top: 16px; padding: 14px 10px 16px;
+    border-radius: 12px; text-align: center;
+    background: radial-gradient(ellipse at center, #0d1b36 0%, #060c1c 100%);
+    border: 1px solid rgba(125, 211, 252, 0.18);
+    overflow: hidden;
+  }
+  .preview-msg {
+    display: block; color: #e0f2fe;
+    font-family: "Great Vibes", Georgia, serif;
+    font-size: 22px; line-height: 1.2; margin-bottom: 6px;
+    text-shadow: 0 0 12px rgba(186, 230, 253, 0.7);
+    overflow-wrap: anywhere;
+  }
+  .preview-name {
+    display: block; color: #fff;
+    font-family: "Great Vibes", Georgia, serif;
+    font-size: 30px; line-height: 1.2;
+    text-shadow: 0 0 14px rgba(186, 230, 253, 0.8);
+    overflow-wrap: anywhere;
+  }
   .modal-tip { margin-top: 14px; font-size: 12px; line-height: 1.6; color: #a8b6d4; }
   .modal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
   .modal-actions button { flex: 1; min-width: 100px; }
@@ -276,7 +295,11 @@
     <input id="customName" type="text" maxlength="16" placeholder="例如：小雪" />
     <label for="customMsg">祝福语（最多 40 字）</label>
     <input id="customMsg" type="text" maxlength="40" placeholder="Merry Christmas" />
-    <p class="modal-tip">改好后点「应用并重播」，动画会从第 0 秒重新播放；复制按钮会把当前定制链接发给你。</p>
+    <div id="customPreview">
+      <span id="previewMsg" class="preview-msg">Merry Christmas</span>
+      <span id="previewName" class="preview-name">FY</span>
+    </div>
+    <p class="modal-tip">上方是实时预览。点「应用」后会立刻显示定制文字；想看完整 30 秒动画请点「重播」。复制按钮会把定制链接发给你。</p>
     <div class="modal-actions">
       <button id="customApply" class="primary" type="button">应用并重播</button>
       <button id="customCopy" type="button">复制当前链接</button>
@@ -297,6 +320,7 @@
     <button id="btnPlay">暂停</button>
     <button id="btnReplay">重播</button>
     <button id="btnCode">左侧代码：开</button>
+    <button id="btnFit">画面：完整</button>
     <button id="btnExport" class="primary">导出高清视频 (WebM)</button>
     <span id="phaseTag" class="phase-tag">阶段：近景饱满粒子与冰花特写</span>
   </div>
@@ -360,8 +384,8 @@
   // 手机与减少动态效果偏好：降低粒子量，保留完整动画节奏
   const LOW_POWER = !!(window.matchMedia && matchMedia('(max-width: 760px), (prefers-reduced-motion: reduce)').matches);
   const PARTICLE_SCALE = LOW_POWER ? 0.45 : 1;
-  // 竖屏手机自动关掉左侧代码栏，让树居中、画面更完整
-  state.showCode = !LOW_POWER;
+  // 保留左侧代码栏（用户偏好完整画面）；可用 HUD 的按钮手动关闭
+  state.showCode = true;
 
   /* ==================== 2. 确定性随机与数学工具 ==================== */
   function mulberry32(seed) {
@@ -2371,11 +2395,21 @@
     mediaRecorder.start(200);
   });
 
+  /* ==================== 14.0 画面完整 / 铺满切换 ==================== */
+  const btnFit = document.getElementById('btnFit');
+  btnFit.addEventListener('click', () => {
+    const fill = canvas.classList.toggle('fill');
+    btnFit.textContent = fill ? '画面：铺满' : '画面：完整';
+    showToast(fill ? '铺满模式：画面更大，左右会裁切' : '完整模式：整幅画面都可见');
+  });
+
   /* ==================== 14.1 名字 / 祝福语定制面板 ==================== */
   const btnCustom = document.getElementById('btnCustom');
   const customMask = document.getElementById('customMask');
   const customName = document.getElementById('customName');
   const customMsg = document.getElementById('customMsg');
+  const previewMsg = document.getElementById('previewMsg');
+  const previewName = document.getElementById('previewName');
   const toastEl = document.getElementById('toast');
   let toastTimer = null;
 
@@ -2386,9 +2420,17 @@
     toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
   }
 
+  function syncPreview() {
+    previewMsg.textContent = cleanText(customMsg.value, 'Merry Christmas', 40);
+    previewName.textContent = cleanText(customName.value, 'FY', 16);
+  }
+  customName.addEventListener('input', syncPreview);
+  customMsg.addEventListener('input', syncPreview);
+
   btnCustom.addEventListener('click', () => {
     customName.value = GIFT.to;
     customMsg.value = GIFT.msg;
+    syncPreview();
     customMask.classList.remove('hidden');
   });
   document.getElementById('customClose').addEventListener('click', () => {
@@ -2410,13 +2452,14 @@
     history.replaceState(null, '', url.toString());
 
     buildTextSystem();
-    state.time = 0;
+    // 直接跳到文字成型后的画面，让定制名字/祝福语立刻可见，不用等 13 秒
+    state.time = TIMELINE.smoothDone + 0.2;
     state.playing = true;
     btnPlay.textContent = '暂停';
-    renderFrame(0);
+    renderFrame(state.time);
     updateHUD();
     customMask.classList.add('hidden');
-    showToast('已应用，正在重新播放');
+    showToast('已应用，名字已显示 · 点「重播」看完整动画');
   });
 
   document.getElementById('customCopy').addEventListener('click', async () => {
